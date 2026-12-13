@@ -43,7 +43,7 @@ Preset highlights (extends [jdx/renovate-config](https://github.com/jdx/renovate
 | Commit messages | Conventional Commits `chore(deps): …` |
 | Majors | automerged when CI is green |
 | Closed PRs | `recreateWhen: always` (not ignored on close) |
-| Automerge | Renovate merges itself after **all** checks are green (`platformAutomerge: false` — GitHub native auto-merge ignores optional failures) |
+| Automerge | GitHub platform auto-merge (`platformAutomerge: true`) once **required** checks are green — fleet rulesets in [github-infra](https://github.com/johnsyweb/github-infra) must include `renovate-verify` so aube-lock cannot be skipped |
 
 Cooling (`minimumReleaseAge: 7 days`) and ecosystem grouping come from jdx’s preset.
 
@@ -61,8 +61,9 @@ No GitHub App secrets are required.
 ### Use in a repo
 
 1. Ensure the repo is listed in [johnsyweb/github-infra](https://github.com/johnsyweb/github-infra) `renovate/repos.yaml` (after the one-time Mend install documented there).
-2. Add `.github/renovate.json` as in [Getting started](#getting-started).
-3. Add `.github/workflows/aube-lock.yml` (pin this repo’s commit SHA):
+2. Add the repo to [github-infra `renovate/rulesets.yaml`](https://github.com/johnsyweb/github-infra/blob/main/renovate/rulesets.yaml) with `renovate-verify` plus that repo’s CI job names (or `skip: true` if rulesets are unavailable). Without this, platform automerge can merge while aube-lock is still red.
+3. Add `.github/renovate.json` as in [Getting started](#getting-started).
+4. Add `.github/workflows/aube-lock.yml` (pin this repo’s commit SHA):
 
 ```yaml
 name: aube-lock
@@ -83,9 +84,9 @@ jobs:
       check_name: renovate-verify
 ```
 
-4. Remove Dependabot npm/docker/github-actions config so you do not get duplicate PRs. Close open Dependabot PRs with a pointer to Renovate.
-5. Align aube cooling with Renovate: set `minimumReleaseAge: 10080` (7 days, in minutes) in `aube-workspace.yaml`.
-6. **Refresh the root README in the same change** — done when (a) no Dependabot claims remain, (b) install / update / CI commands match mise + aube, and (c) dependency ownership names Renovate (and the ADR) rather than Dependabot. If the README is substantially stale beyond those lines, run the `/readme` skill so the cutover does not leave a `#dependabot` anchor pointing at fiction.
+5. Remove Dependabot npm/docker/github-actions config so you do not get duplicate PRs. Close open Dependabot PRs with a pointer to Renovate.
+6. Align aube cooling with Renovate: set `minimumReleaseAge: 10080` (7 days, in minutes) in `aube-workspace.yaml`.
+7. **Refresh the root README in the same change** — done when (a) no Dependabot claims remain, (b) install / update / CI commands match mise + aube, and (c) dependency ownership names Renovate (and the ADR) rather than Dependabot. If the README is substantially stale beyond those lines, run the `/readme` skill so the cutover does not leave a `#dependabot` anchor pointing at fiction.
 
 Local within-range bumps in consumers: `aube outdated` then `aube update`, or `mise run update-deps` where that task exists. Keep `mise run update` for “after git pull”.
 
