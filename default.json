@@ -16,6 +16,15 @@
         "major"
       ],
       "automerge": true
+    },
+    {
+      "description": "Group node with @types/node so Renovate's implicit types-group cannot mark the PR Ignore (it hard-sets recreateClosed false). An explicit groupName keeps recreateWhen always.",
+      "matchPackageNames": [
+        "node",
+        "@types/node"
+      ],
+      "groupName": "node",
+      "recreateWhen": "always"
     }
   ],
   "platformAutomerge": true,

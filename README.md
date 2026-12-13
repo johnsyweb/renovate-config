@@ -42,7 +42,7 @@ Preset highlights (extends [jdx/renovate-config](https://github.com/jdx/renovate
 | Dependency dashboard | enabled |
 | Commit messages | Conventional Commits `chore(deps): …` |
 | Majors | automerged when CI is green |
-| Closed PRs | `recreateWhen: always` (not ignored on close) |
+| Closed PRs | `recreateWhen: always` (👻 Immortal, not 🔕 Ignore). Node + `@types/node` are grouped explicitly so Renovate’s built-in types pairing cannot mark that PR Ignore |
 | Automerge | GitHub platform auto-merge (`platformAutomerge: true`) once **required** checks are green — fleet rulesets in [github-infra](https://github.com/johnsyweb/github-infra) must include `renovate-verify` so aube-lock cannot be skipped |
 
 Cooling (`minimumReleaseAge: 7 days`) and ecosystem grouping come from jdx’s preset.
