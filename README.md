@@ -62,6 +62,7 @@ No GitHub App secrets are required.
 
 1. Ensure the repo is listed in [johnsyweb/github-infra](https://github.com/johnsyweb/github-infra) `renovate/repos.yaml` (after the one-time Mend install documented there).
 2. Add the repo to [github-infra `renovate/rulesets.yaml`](https://github.com/johnsyweb/github-infra/blob/main/renovate/rulesets.yaml) with `renovate-verify` plus that repo’s CI job names (or `skip: true` if rulesets are unavailable). Without this, platform automerge can merge while aube-lock is still red.
+   Every required job must **run** on Renovate pull requests. GitHub counts a *skipped* required check as passing, so a job guarded by `github.actor != 'renovate[bot]'` or `!startsWith(github.head_ref, 'renovate/')` lets platform automerge fire seconds after the PR opens, before aube-lock has regenerated the lockfile or run the verify command. Only the non-required `renovate-verify` twin may be skipped on Renovate branches, and only because the real required jobs are still pending. When aube-lock pushes a regenerated lockfile the head moves, and the required checks stay pending until aube-lock publishes them.
 3. Add `.github/renovate.json` as in [Getting started](#getting-started).
 4. Add `.github/workflows/aube-lock.yml` (pin this repo’s commit SHA):
 
