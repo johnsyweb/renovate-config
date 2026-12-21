@@ -47,6 +47,8 @@ Preset highlights (extends [jdx/renovate-config](https://github.com/jdx/renovate
 
 Cooling (`minimumReleaseAge: 7 days`) and ecosystem grouping come from jdx’s preset.
 
+GitHub Actions are pinned by digest with a full semver comment (`uses: actions/checkout@<sha> # v7.0.1`), via `helpers:pinGitHubActionDigestsToSemver`. A floating comment such as `# v7` makes Renovate see only a digest change with no release timestamp, so `minimumReleaseAge` can never be met and the PR sits on a pending `renovate/stability-days` status forever; the helper rewrites such comments to the full tag on the next update.
+
 ### No-App aube-lock pattern
 
 Renovate’s npm manager updates `package.json` but does not understand `aube-lock.yaml`. The reusable `aube-lock` workflow:
