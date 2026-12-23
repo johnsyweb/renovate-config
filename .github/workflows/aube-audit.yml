@@ -1,0 +1,28 @@
+name: aube-audit
+
+# Audits every tracked aube-lock.yaml. Consumers call this on a schedule so that
+# advisories published against an unchanged lockfile are still noticed.
+
+on:
+  workflow_call:
+
+jobs:
+  aube-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          install: true
+
+      - name: Audit fixable advisories
+        run: |
+          set -euo pipefail
+          for d in $(git ls-files -- '*aube-lock.yaml' | xargs -n1 dirname); do
+            (cd "$d" && mise x -- aube audit --audit-level moderate --ignore-unfixable)
+          done
