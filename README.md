@@ -1,6 +1,6 @@
 # renovate-config
 
-Shared [Renovate](https://docs.renovatebot.com/) preset and reusable aube-lock workflow for johnsyweb repositories that use [aube](https://aube.jdx.dev/) + [mise](https://mise.jdx.dev/).
+Shared [Renovate](https://docs.renovatebot.com/) preset and reusable aube-lock and aube-audit workflows for johnsyweb repositories that use [aube](https://aube.jdx.dev/) + [mise](https://mise.jdx.dev/).
 
 One place to pin Melbourne timezone, open schedules, dependency dashboards, Conventional Commits, and major automerge — plus lockfile regeneration that Mend Renovate cannot do alone — so every fleet repo inherits the same supply-chain posture.
 
@@ -31,7 +31,7 @@ Maintained. Active preset for ambassy, progression, agent-skills, tampermonkey-p
 
 ## Local development
 
-This repository has no package install. Edit `default.json` for preset overrides and `.github/workflows/aube-lock.yml` for the reusable lock workflow. Consumer repos pin the workflow by full commit SHA.
+This repository has no package install. Edit `default.json` for preset overrides and `.github/workflows/aube-lock.yml` and `aube-audit.yml` for the reusable workflows. Consumer repos pin each workflow by full commit SHA.
 
 Preset highlights (extends [jdx/renovate-config](https://github.com/jdx/renovate-config)):
 
@@ -93,6 +93,29 @@ jobs:
 
 Local within-range bumps in consumers: `aube outdated` then `aube update`, or `mise run update-deps` where that task exists. Keep `mise run update` for “after git pull”.
 
+### Audit dependencies
+
+Every repository with an `aube-lock.yaml` runs `aube audit --audit-level moderate --ignore-unfixable`:
+
+- **On pull requests and `main`:** `./script/audit` runs inside a required CI job and in `./script/cibuild`, so it also gates Renovate's lockfile commits.
+- **Weekly:** `.github/workflows/aube-audit.yml` calls the shared workflow, to catch advisories published against an unchanged lockfile:
+
+```yaml
+name: aube-audit
+
+on:
+  schedule:
+    - cron: '0 20 * * 0' # Monday morning in Melbourne
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    uses: johnsyweb/renovate-config/.github/workflows/aube-audit.yml@<pin-sha>
+```
+
 ### Fleet migration plan
 
 **Phase 1 — aube-native (in progress).** Apply this preset + aube-lock to repositories that already use `aube-lock.yaml`.
@@ -134,4 +157,4 @@ Open a PR against this repository. Prefer Conventional Commits. Changes to `defa
 
 ## Releasing
 
-Merging to `main` publishes the preset (`github>johnsyweb/renovate-config`) and the reusable workflow at the new commit SHA. Consumers that pin aube-lock by SHA must bump the pin deliberately; the preset `extends` string tracks `main`.
+Merging to `main` publishes the preset (`github>johnsyweb/renovate-config`) and the reusable workflows at the new commit SHA. Consumers that pin aube-lock by SHA must bump the pin deliberately; the preset `extends` string tracks `main`.
