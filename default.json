@@ -26,6 +26,15 @@
       ],
       "groupName": "node",
       "recreateWhen": "always"
+    },
+    {
+      "description": "Group every GitHub Actions update, majors included, into one PR so a single CI run covers them all",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github actions",
+      "groupSlug": "github-actions",
+      "separateMajorMinor": false
     }
   ],
   "platformAutomerge": false,
