@@ -44,6 +44,7 @@ Preset highlights (extends [jdx/renovate-config](https://github.com/jdx/renovate
 | Majors | automerged when CI is green |
 | Closed PRs | `recreateWhen: always` (👻 Immortal, not 🔕 Ignore). Node + `@types/node` are grouped explicitly so Renovate’s built-in types pairing cannot mark that PR Ignore |
 | Automerge | Renovate merges the pull request itself (`platformAutomerge: false`) only when **every** check and status on it has finished green. GitHub’s auto-merge waits only for required checks, so it merged pull requests with a red `renovate/artifacts` status or tests still queued. Fleet rulesets in [github-infra](https://github.com/johnsyweb/github-infra) still require `renovate-verify` and the CI jobs |
+| Rebasing | `rebaseWhen: behind-base-branch`, overriding jdx’s `conflicted`. Fleet rulesets require a pull request to be up to date with its base branch before it merges, so a pull request that is merely behind could never be merged by Renovate |
 
 Cooling (`minimumReleaseAge: 7 days`) and ecosystem grouping come from jdx’s preset.
 
