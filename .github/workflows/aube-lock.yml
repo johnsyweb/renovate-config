@@ -1,9 +1,10 @@
 name: aube-lock
 
 # Regenerates aube-lock.yaml on Renovate branches, verifies with the consumer
-# repo's scripts, and publishes a Check Run on the final HEAD. GITHUB_TOKEN
-# pushes do not retrigger workflows, so after a lockfile commit it starts the
-# consumer's CI workflows with workflow_dispatch on that commit.
+# repo's scripts, and publishes a Check Run on the final HEAD. Workflow runs
+# triggered by a GITHUB_TOKEN push wait for approval, so after a lockfile
+# commit it approves them and the consumer's pull request CI runs on that
+# commit.
 
 on:
   workflow_call:
@@ -28,14 +29,6 @@ on:
         required: false
         type: string
         default: ''
-      ci_workflows:
-        description: >
-          Newline-separated workflow files (for example build.yml) that produce
-          the consumer's required checks. Each must accept workflow_dispatch;
-          they are started on the branch after a lockfile commit so the real
-          checks run on the final HEAD.
-        required: true
-        type: string
 
 jobs:
   aube-lock:
@@ -56,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Need a token that can push; GITHUB_TOKEN is fine for the commit.
-          # Workflows will not retrigger — we publish Check Runs instead.
+          # The runs it triggers wait for approval, which a later step gives.
           token: ${{ github.token }}
           fetch-depth: 0
 
@@ -119,20 +112,6 @@ jobs:
           echo "committed=true" >> "$GITHUB_OUTPUT"
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Start the consumer's CI on the lockfile commit
-        if: steps.commit.outputs.committed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          CI_WORKFLOWS: ${{ inputs.ci_workflows }}
-        run: |
-          set -euo pipefail
-          while IFS= read -r workflow; do
-            if [ -n "$workflow" ]; then
-              gh workflow run "$workflow" --ref "$GITHUB_REF_NAME"
-            fi
-          done <<< "$CI_WORKFLOWS"
-
       - name: Verify (consumer merge gates)
         id: verify
         if: steps.lockfiles.outputs.found == 'true'
@@ -142,6 +121,22 @@ jobs:
           set -euo pipefail
           echo "Running: $VERIFY_COMMAND"
           bash -lc "$VERIFY_COMMAND"
+
+      # Runs after verify so GitHub has created every run for the push.
+      - name: Approve the workflow runs waiting on the lockfile commit
+        if: always() && steps.commit.outputs.committed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.commit.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          waiting=$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${HEAD_SHA}&status=action_required" \
+            --jq '.workflow_runs[].id')
+          for run in $waiting; do
+            echo "approving workflow run ${run}"
+            gh api --method POST "repos/${GH_REPO}/actions/runs/${run}/approve" > /dev/null
+          done
 
       - name: Publish Check Run on final HEAD
         if: always() && steps.lockfiles.outputs.found == 'true'
