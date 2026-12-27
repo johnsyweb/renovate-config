@@ -43,7 +43,7 @@ Preset highlights (extends [jdx/renovate-config](https://github.com/jdx/renovate
 | Commit messages | Conventional Commits `chore(deps): …` |
 | Majors | automerged when CI is green |
 | Closed PRs | `recreateWhen: always` (👻 Immortal, not 🔕 Ignore). Node + `@types/node` are grouped explicitly so Renovate’s built-in types pairing cannot mark that PR Ignore |
-| Automerge | GitHub platform auto-merge (`platformAutomerge: true`) once **required** checks are green — fleet rulesets in [github-infra](https://github.com/johnsyweb/github-infra) must include `renovate-verify` so aube-lock cannot be skipped |
+| Automerge | Renovate merges the pull request itself (`platformAutomerge: false`) only when **every** check and status on it has finished green. GitHub’s auto-merge waits only for required checks, so it merged pull requests with a red `renovate/artifacts` status or tests still queued. Fleet rulesets in [github-infra](https://github.com/johnsyweb/github-infra) still require `renovate-verify` and the CI jobs |
 
 Cooling (`minimumReleaseAge: 7 days`) and ecosystem grouping come from jdx’s preset.
 
@@ -66,7 +66,7 @@ No GitHub App secrets are required.
 ### Use in a repo
 
 1. Ensure the repo is listed in [johnsyweb/github-infra](https://github.com/johnsyweb/github-infra) `renovate/repos.yaml` (after the one-time Mend install documented there).
-2. Add the repo to [github-infra `renovate/rulesets.yaml`](https://github.com/johnsyweb/github-infra/blob/main/renovate/rulesets.yaml) with `renovate-verify` plus that repo’s CI job names (or `skip: true` if rulesets are unavailable). Without this, platform automerge can merge while aube-lock is still red.
+2. Add the repo to [github-infra `renovate/rulesets.yaml`](https://github.com/johnsyweb/github-infra/blob/main/renovate/rulesets.yaml) with `renovate-verify` plus that repo’s CI job names (or `skip: true` if rulesets are unavailable). Without this, a person can merge while aube-lock is still red.
    Every required job must **run** on Renovate pull requests and on `workflow_dispatch`. GitHub counts a *skipped* required check as passing, so a job guarded by `github.actor != 'renovate[bot]'`, `!startsWith(github.head_ref, 'renovate/')` or `github.event_name == 'pull_request'` can let a pull request merge before its tests have run. Only the `renovate-verify` twin may be skipped on Renovate branches, because aube-lock publishes the real `renovate-verify` there. When aube-lock pushes a regenerated lockfile the head moves, and the required checks stay pending until the dispatched CI workflows finish.
 3. Add `.github/renovate.json` as in [Getting started](#getting-started).
 4. Add `.github/workflows/aube-lock.yml` (pin this repo’s commit SHA), listing in `ci_workflows` every workflow that produces a required check:
@@ -157,7 +157,7 @@ Record each migration with a short ADR in the target repo. Migration is incomple
 
 - Renovate and aube both wait **7 days** before taking a new release.
 - `paranoid: true` and explicit `allowBuilds` stay fail-closed: a Renovate PR that needs a new lifecycle script stays red until a human blesses it.
-- Automerge (including majors) only after green checks — Deliver!
+- Automerge (including majors) only after every check is green — Deliver!
 
 ## Contributing
 
