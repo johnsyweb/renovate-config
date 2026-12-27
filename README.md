@@ -55,8 +55,11 @@ Renovate’s npm manager updates `package.json` but does not understand `aube-lo
 
 1. Regenerates every tracked `*aube-lock.yaml` on `renovate/**` pushes from renovate[bot]
 2. Commits with `GITHUB_TOKEN` when needed
-3. Runs the consumer’s verify command (default `./script/cibuild`)
-4. Publishes Check Runs on the **final** HEAD so automerge is not blocked by GitHub’s “token pushes do not retrigger workflows” rule
+3. After a commit, starts the consumer’s `ci_workflows` with `workflow_dispatch` on the branch: pushes made with `GITHUB_TOKEN` do not start workflows, but dispatches do, so the real required checks run on the **final** HEAD
+4. Runs the consumer’s verify command (default `./script/cibuild`)
+5. Publishes the `renovate-verify` Check Run on the final HEAD
+
+It never publishes copies of the consumer’s required checks. A copy that passes before the real CI has finished lets a pull request merge with failing or unfinished tests.
 
 No GitHub App secrets are required.
 
@@ -64,9 +67,9 @@ No GitHub App secrets are required.
 
 1. Ensure the repo is listed in [johnsyweb/github-infra](https://github.com/johnsyweb/github-infra) `renovate/repos.yaml` (after the one-time Mend install documented there).
 2. Add the repo to [github-infra `renovate/rulesets.yaml`](https://github.com/johnsyweb/github-infra/blob/main/renovate/rulesets.yaml) with `renovate-verify` plus that repo’s CI job names (or `skip: true` if rulesets are unavailable). Without this, platform automerge can merge while aube-lock is still red.
-   Every required job must **run** on Renovate pull requests. GitHub counts a *skipped* required check as passing, so a job guarded by `github.actor != 'renovate[bot]'` or `!startsWith(github.head_ref, 'renovate/')` lets platform automerge fire seconds after the PR opens, before aube-lock has regenerated the lockfile or run the verify command. Only the non-required `renovate-verify` twin may be skipped on Renovate branches, and only because the real required jobs are still pending. When aube-lock pushes a regenerated lockfile the head moves, and the required checks stay pending until aube-lock publishes them.
+   Every required job must **run** on Renovate pull requests and on `workflow_dispatch`. GitHub counts a *skipped* required check as passing, so a job guarded by `github.actor != 'renovate[bot]'`, `!startsWith(github.head_ref, 'renovate/')` or `github.event_name == 'pull_request'` can let a pull request merge before its tests have run. Only the `renovate-verify` twin may be skipped on Renovate branches, because aube-lock publishes the real `renovate-verify` there. When aube-lock pushes a regenerated lockfile the head moves, and the required checks stay pending until the dispatched CI workflows finish.
 3. Add `.github/renovate.json` as in [Getting started](#getting-started).
-4. Add `.github/workflows/aube-lock.yml` (pin this repo’s commit SHA):
+4. Add `.github/workflows/aube-lock.yml` (pin this repo’s commit SHA), listing in `ci_workflows` every workflow that produces a required check:
 
 ```yaml
 name: aube-lock
@@ -76,6 +79,7 @@ on:
     branches: ['renovate/**']
 
 permissions:
+  actions: write
   contents: write
   checks: write
 
@@ -85,7 +89,11 @@ jobs:
     with:
       verify_command: ./script/cibuild
       check_name: renovate-verify
+      ci_workflows: |
+        ci.yml
 ```
+
+   Add `workflow_dispatch:` to the `on:` triggers of each workflow in `ci_workflows`, so aube-lock can start it.
 
 5. Remove Dependabot npm/docker/github-actions config so you do not get duplicate PRs. Close open Dependabot PRs with a pointer to Renovate.
 6. Align aube cooling with Renovate: set `minimumReleaseAge: 10080` (7 days, in minutes) in `aube-workspace.yaml`.

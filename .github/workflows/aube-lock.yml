@@ -1,8 +1,9 @@
 name: aube-lock
 
 # Regenerates aube-lock.yaml on Renovate branches, verifies with the consumer
-# repo's scripts, and publishes a Check Run on the final HEAD so automerge can
-# proceed without a GitHub App (GITHUB_TOKEN pushes do not retrigger workflows).
+# repo's scripts, and publishes a Check Run on the final HEAD. GITHUB_TOKEN
+# pushes do not retrigger workflows, so after a lockfile commit it starts the
+# consumer's CI workflows with workflow_dispatch on that commit.
 
 on:
   workflow_call:
@@ -27,20 +28,14 @@ on:
         required: false
         type: string
         default: ''
-      status_check_names:
+      ci_workflows:
         description: >
-          Newline-separated Check Run names to publish on the final HEAD in
-          addition to check_name. Mirror the consumer's required CI job names
-          so GITHUB_TOKEN lock commits can satisfy branch protection.
-        required: false
+          Newline-separated workflow files (for example build.yml) that produce
+          the consumer's required checks. Each must accept workflow_dispatch;
+          they are started on the branch after a lockfile commit so the real
+          checks run on the final HEAD.
+        required: true
         type: string
-        default: |
-          lint
-          test
-          audit
-          build
-          map-dom-budget
-          verify-workflows
 
 jobs:
   aube-lock:
@@ -48,6 +43,7 @@ jobs:
     if: github.event.sender.id == 29139614 # renovate[bot]
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
       checks: write
     concurrency:
@@ -123,6 +119,20 @@ jobs:
           echo "committed=true" >> "$GITHUB_OUTPUT"
           echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: Start the consumer's CI on the lockfile commit
+        if: steps.commit.outputs.committed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CI_WORKFLOWS: ${{ inputs.ci_workflows }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r workflow; do
+            if [ -n "$workflow" ]; then
+              gh workflow run "$workflow" --ref "$GITHUB_REF_NAME"
+            fi
+          done <<< "$CI_WORKFLOWS"
+
       - name: Verify (consumer merge gates)
         id: verify
         if: steps.lockfiles.outputs.found == 'true'
@@ -138,7 +148,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CHECK_NAME: ${{ inputs.check_name }}
-          STATUS_CHECK_NAMES: ${{ inputs.status_check_names }}
           HEAD_SHA: ${{ steps.commit.outputs.head_sha }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           VERIFY_COMMAND: ${{ inputs.verify_command }}
@@ -154,17 +163,10 @@ jobs:
             title="Renovate verify failed"
             summary="Lock regenerated (if needed) but \`${VERIFY_COMMAND}\` failed."
           fi
-          # Mirror consumer required CI job names so branch protection on those
-          # contexts can green without a GITHUB_TOKEN-triggered re-run.
-          {
-            echo "$CHECK_NAME"
-            printf '%s\n' "$STATUS_CHECK_NAMES"
-          } | awk 'NF && !seen[$0]++' | while IFS= read -r name; do
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/check-runs" \
-              -f name="$name" \
-              -f head_sha="$sha" \
-              -f status=completed \
-              -f conclusion="$conclusion" \
-              -f "output[title]=$title" \
-              -f "output[summary]=$summary"
-          done
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/check-runs" \
+            -f name="$CHECK_NAME" \
+            -f head_sha="$sha" \
+            -f status=completed \
+            -f conclusion="$conclusion" \
+            -f "output[title]=$title" \
+            -f "output[summary]=$summary"
