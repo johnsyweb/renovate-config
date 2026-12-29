@@ -122,21 +122,33 @@ jobs:
           echo "Running: $VERIFY_COMMAND"
           bash -lc "$VERIFY_COMMAND"
 
-      # Runs after verify so GitHub has created every run for the push.
+      # GitHub creates the runs for the push a few seconds after it, and a
+      # quick verify can finish first, so poll until they have appeared.
       - name: Approve the workflow runs waiting on the lockfile commit
         if: always() && steps.commit.outputs.committed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ steps.commit.outputs.head_sha }}
+          POLLS: 12
+          POLL_INTERVAL_SECONDS: 10
         run: |
           set -euo pipefail
-          waiting=$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${HEAD_SHA}&status=action_required" \
-            --jq '.workflow_runs[].id')
-          for run in $waiting; do
-            echo "approving workflow run ${run}"
-            gh api --method POST "repos/${GH_REPO}/actions/runs/${run}/approve" > /dev/null
+          approved=0
+          for _ in $(seq "$POLLS"); do
+            waiting=$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${HEAD_SHA}&status=action_required" \
+              --jq '.workflow_runs[].id')
+            for run in $waiting; do
+              echo "approving workflow run ${run}"
+              gh api --method POST "repos/${GH_REPO}/actions/runs/${run}/approve" > /dev/null
+              approved=$((approved + 1))
+            done
+            if [ "$approved" -gt 0 ] && [ -z "$waiting" ]; then
+              break
+            fi
+            sleep "$POLL_INTERVAL_SECONDS"
           done
+          echo "approved ${approved} workflow run(s)"
 
       - name: Publish Check Run on final HEAD
         if: always() && steps.lockfiles.outputs.found == 'true'
