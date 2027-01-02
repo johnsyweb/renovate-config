@@ -1,0 +1,7 @@
+description: Shared Renovate preset and aube-lock workflow for johnsyweb aube+mise repos
+homepage: "https://github.com/johnsyweb/renovate-config"
+topics:
+  - renovate
+  - github-actions
+  - aube
+  - mise

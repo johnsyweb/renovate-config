@@ -164,3 +164,7 @@ Open a PR against this repository. Prefer Conventional Commits. Changes to `defa
 ## Releasing
 
 Merging to `main` publishes the preset (`github>johnsyweb/renovate-config`) and the reusable workflows at the new commit SHA. Consumers that pin aube-lock by SHA must bump the pin deliberately; the preset `extends` string tracks `main`.
+
+## License
+
+[MIT](LICENSE)
